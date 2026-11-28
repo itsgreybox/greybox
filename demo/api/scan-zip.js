@@ -68,7 +68,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const apiKey = process.env.ANTHROPIC_API_KEY;
-    const result = await runAnalysisPipeline(fileEntries, { forceLanguage, apiKey });
+    const result = await runAnalysisPipeline(fileEntries, { forceLanguage, apiKey, allPaths: Object.values(zip.files).filter(f => !f.dir).map(f => f.name) });
 
     return res.status(200).json({
       repo: 'uploaded ZIP',

@@ -1,0 +1,16 @@
+# From demo/selfhost:  docker compose up --build
+services:
+  greybox:
+    build:
+      context: ..
+      dockerfile: selfhost/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"   # local only; put your own login/proxy in front before sharing
+    environment:
+      GREYBOX_OFFLINE: "1"      # no outside calls at all. Remove only if you configure a model below.
+      # GREYBOX_AI_PROVIDER: openai-compatible
+      # GREYBOX_AI_BASE_URL: http://your-model-host:8000/v1
+      # GREYBOX_AI_MODEL: your-model-name
+      # GREYBOX_ALLOW_OUTBOUND: "true"   # only if you want GitHub/GitLab/Bitbucket scanning
+    read_only: true
+    security_opt: ["no-new-privileges:true"]

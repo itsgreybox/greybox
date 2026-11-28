@@ -97,7 +97,7 @@ module.exports = async function handler(req, res) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     let result;
     try {
-      result = await runAnalysisPipeline(fileEntries, { forceLanguage, apiKey });
+      result = await runAnalysisPipeline(fileEntries, { forceLanguage, apiKey, allPaths: tree.length >= MAX_TREE_PAGES * TREE_PAGE_SIZE ? null : tree.filter(t => t.type === 'blob').map(t => t.path) });
     } catch (e) {
       if (e.statusCode === 404) {
         return res.status(404).json({

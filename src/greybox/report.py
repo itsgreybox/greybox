@@ -7,6 +7,7 @@ from .analyzer import (
     build_entry_point_flow,
 )
 from .explainer import explain_module
+from .testgap import build_test_coverage, risky_and_untested
 
 
 def _detect_language(directory):
@@ -67,6 +68,15 @@ def generate_report(directory, output_path=None, language=None, workers=8):
                   "you want one built._\n")
     top_risk_placeholder_index = len(lines)
     lines.append("")  # filled in after facts are computed, see below
+
+    lines.append("## Risky And Untested\n")
+    lines.append("_Files below the Low-risk line (confidence under 70) where no test "
+                  "file was found. **This is a name-based guess, not code coverage** - "
+                  "greybox never runs your tests. A test can exist and check nothing "
+                  "useful, and a file can be covered by a test this check could not "
+                  "link. Read \"no test found\" as \"worth checking\"._\n")
+    testgap_placeholder_index = len(lines)
+    lines.append("")  # filled in below
 
     lines.append("## Findings Breakdown\n")
     findings_placeholder_index = len(lines)
@@ -167,6 +177,23 @@ def generate_report(directory, output_path=None, language=None, workers=8):
         )
     lines[top_risk_placeholder_index] = "\n".join(risk_lines) + "\n"
 
+    coverage = build_test_coverage(
+        directory, {n: getattr(f, "path", "") for n, f in all_facts.items()}
+    )
+    gap_rows = risky_and_untested(
+        [{"module": n, "confidence": confidence_score(f), "tests": coverage.get(n)}
+         for n, f in all_facts.items()]
+    )
+    if gap_rows:
+        gap_lines = [f"- `{m['module']}{ext}` - {m['confidence']}/100 confidence, no test found"
+                     for m in gap_rows[:10]]
+        if len(gap_rows) > 10:
+            gap_lines.append(f"- ...and {len(gap_rows) - 10} more")
+        lines[testgap_placeholder_index] = "\n".join(gap_lines) + "\n"
+    else:
+        lines[testgap_placeholder_index] = ("_No file below the Low-risk line is missing a "
+                                            "test by this name-based check._\n")
+
     findings_tally = {"flagged_comment": 0, "silent_failure": 0, "undocumented_constants": 0, "clean": 0}
     for facts in all_facts.values():
         findings_tally[categorize_finding(facts)] += 1
@@ -190,6 +217,14 @@ def generate_report(directory, output_path=None, language=None, workers=8):
         lines.append(f"- **Confidence this is fully understood: {conf}/100**")
         lines.append(f"- Functions: {', '.join(facts.functions) or 'none'}")
         lines.append(f"- Depends on: {', '.join(facts.imports_from) or 'nothing internal'}")
+        cov = coverage.get(name)
+        if cov is None:
+            lines.append("- Tests: this file is itself a test")
+        elif cov["status"] == "none":
+            lines.append("- Tests: none found (name-based check, not coverage)")
+        else:
+            how = "by file name" if cov["status"] == "name_match" else "mentioned in"
+            lines.append(f"- Tests: found {how}: {', '.join(cov['test_files'][:3])} (name-based check, not coverage)")
         lines.append(f"- Undocumented constants found: {facts.magic_numbers or 'none'}")
         if facts.has_bare_except:
             lines.append("- ⚠️ **Silently swallows errors** (bare except found)")
@@ -237,10 +272,14 @@ def generate_json(directory, output_path=None, language=None):
     else:
         graph, all_facts = build_dependency_graph(directory)
 
+    coverage = build_test_coverage(
+        directory, {n: getattr(f, "path", "") for n, f in all_facts.items()}
+    )
     modules = []
     for name, facts in all_facts.items():
         modules.append({
             "module": name,
+            "tests": coverage.get(name),
             "confidence": confidence_score(facts),
             "functions": facts.functions,
             "depends_on": facts.imports_from,
@@ -257,6 +296,10 @@ def generate_json(directory, output_path=None, language=None):
         "architecture_by_folder": build_folder_architecture_graph(graph, all_facts, directory),
         "entry_point_flow": build_entry_point_flow(graph, all_facts),
         "modules": sorted(modules, key=lambda m: m["confidence"]),
+        "test_gap": {
+            "method": "name-based guess, not code coverage",
+            "risky_and_untested": [m["module"] for m in risky_and_untested(modules)],
+        },
     }
 
     if output_path:

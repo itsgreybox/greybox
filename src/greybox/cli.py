@@ -34,7 +34,18 @@ def main():
         help="How many files to analyze concurrently (default 8). Higher is "
              "faster but risks hitting API rate limits on very large codebases.",
     )
+    parser.add_argument(
+        "--offline", action="store_true",
+        help="Guarantee no network use: no AI service is contacted and every "
+             "internet connection attempt is blocked and reported. Structural "
+             "analysis, scores and the test-gap check all still work.",
+    )
     args = parser.parse_args()
+
+    if args.offline:
+        from .offline import enforce_offline
+        enforce_offline()
+        print("Offline mode: AI explanations are placeholders; network access is blocked.")
 
     if args.portfolio:
         output = args.output if args.output != "greybox_report.md" else "greybox_portfolio_report.md"

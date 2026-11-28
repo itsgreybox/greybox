@@ -122,7 +122,7 @@ module.exports = async function handler(req, res) {
     }));
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
-    const result = await runAnalysisPipeline(fileEntries, { forceLanguage, apiKey });
+    const result = await runAnalysisPipeline(fileEntries, { forceLanguage, apiKey, allPaths: truncated ? null : allPaths });
 
     return res.status(200).json({
       repo: `${parsed.workspace}/${parsed.repo}`,

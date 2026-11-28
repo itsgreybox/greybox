@@ -47,11 +47,20 @@ informed.
   confirm its meaning with whoever owns this logic," not "modernize
   this system in 6 phases over 18 months."
 
+- Shows a **"risky and untested" list**: files below the Low-risk line
+  where no test file was found. This is a **name-based guess, not code
+  coverage** - greybox never runs your tests. The CLI also checks whether
+  a test file mentions the module; the hosted scanner checks file names
+  only, and says "not checked" when a scan source can't give the full
+  file list.
+
 ## What it doesn't do (on purpose)
 
 No code rewriting. No migration execution. No full roadmap generation.
 Those are real, valuable, and better done by people and firms who
-specialize in execution. `greybox` is the assessment layer only.
+specialize in execution. `greybox` is the assessment layer only. It also
+does not generate or run tests (a labelled mockup on the sample page shows
+an idea for this; it is not built).
 
 ## Your code never leaves your network
 
@@ -164,3 +173,8 @@ Apache 2.0 — see `LICENSE`.
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)
 - [Claude/AI context](docs/CLAUDE.md)
+
+
+## Running in your own network
+
+See `docs/SELF_HOSTING.md` (what works, what does not), `docs/OFFLINE_CHECK.md` (`greybox --offline`), and `docs/SDLC_DIRECTIONS.md` (design notes only). The Docker image is written but not yet built or tested.

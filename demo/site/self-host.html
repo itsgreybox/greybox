@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Run it in your own network — greybox</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="revamp.css">
+<style>
+.sh-block{margin:0 0 40px}
+.sh-block h2{margin:0 0 10px}
+.sh-tbl{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border:1px solid var(--line)}
+.sh-tbl th,.sh-tbl td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;white-space:normal}
+.sh-tbl th{background:var(--surface-2);font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:4px}
+.tag.ok{background:#DDF3E4;color:#14532D}.tag.no{background:#FDE7E7;color:#7F1D1D}.tag.part{background:#FFF1CC;color:#6B4A00}
+.sh-note{border-left:4px solid #B45309;background:#FFF8E6;padding:12px 16px;font-size:14px;margin:0 0 32px}
+pre.sh-code{background:#0F1B33;color:#E6EDF8;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.5;border-radius:6px}
+.sh-faq dt{font-weight:600;margin-top:16px}.sh-faq dd{margin:4px 0 0;color:var(--muted)}
+.sh-svg{width:100%;height:auto;background:var(--surface);border:1px solid var(--line)}
+</style>
+</head>
+<body>
+
+<div id="nav-placeholder"></div>
+
+<div class="page-header">
+  <div class="wrap">
+    <div class="eyebrow">Self-hosting</div>
+    <h1>Run greybox inside your own network</h1>
+    <p class="sub">Your code can stay on your machines. This page says what works today, what does not exist yet, and how to check it yourself.</p>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+
+    <div class="sh-note"><b>Early stage.</b> The self-host package below is new. The Docker image has not yet been built or tested by us, there is no login built in, and we have no SOC 2 report, penetration test or software bill of materials yet. Nothing on this page claims otherwise.</div>
+
+    <div class="sh-block">
+      <h2>What leaves your machine</h2>
+      <svg class="sh-svg" viewBox="0 0 760 250" role="img" aria-label="Data flow: code stays inside your network; the only optional outside arrow is to an AI model you choose">
+        <rect x="14" y="14" width="520" height="222" fill="#F3F7FD" stroke="#1F3A68" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="28" y="38" font-size="14" font-weight="700" fill="#1F3A68" font-family="Inter,sans-serif">Your network</text>
+        <rect x="34" y="64" width="130" height="70" fill="#fff" stroke="#1F3A68"/>
+        <text x="99" y="94" text-anchor="middle" font-size="13" font-family="Inter,sans-serif">Your code</text>
+        <text x="99" y="114" text-anchor="middle" font-size="12" fill="#555" font-family="Inter,sans-serif">(ZIP upload)</text>
+        <rect x="214" y="64" width="150" height="70" fill="#fff" stroke="#1F3A68"/>
+        <text x="289" y="94" text-anchor="middle" font-size="13" font-family="Inter,sans-serif">greybox</text>
+        <text x="289" y="114" text-anchor="middle" font-size="12" fill="#555" font-family="Inter,sans-serif">scores, graph, test gaps</text>
+        <rect x="404" y="64" width="110" height="70" fill="#fff" stroke="#1F3A68"/>
+        <text x="459" y="94" text-anchor="middle" font-size="13" font-family="Inter,sans-serif">Your report</text>
+        <text x="459" y="114" text-anchor="middle" font-size="12" fill="#555" font-family="Inter,sans-serif">in the browser</text>
+        <line x1="164" y1="99" x2="212" y2="99" stroke="#1F3A68" stroke-width="2"/>
+        <line x1="364" y1="99" x2="402" y2="99" stroke="#1F3A68" stroke-width="2"/>
+        <rect x="214" y="168" width="150" height="50" fill="#fff" stroke="#B45309" stroke-dasharray="4 3"/>
+        <text x="289" y="189" text-anchor="middle" font-size="12" font-family="Inter,sans-serif">Optional AI model</text>
+        <text x="289" y="206" text-anchor="middle" font-size="11" fill="#555" font-family="Inter,sans-serif">only if you set one up</text>
+        <line x1="289" y1="134" x2="289" y2="166" stroke="#B45309" stroke-width="2" stroke-dasharray="4 3"/>
+        <rect x="574" y="64" width="172" height="70" fill="#FDE7E7" stroke="#7F1D1D"/>
+        <text x="660" y="94" text-anchor="middle" font-size="13" font-family="Inter,sans-serif">greybox servers</text>
+        <text x="660" y="114" text-anchor="middle" font-size="12" fill="#7F1D1D" font-family="Inter,sans-serif">receive nothing</text>
+        <text x="554" y="104" text-anchor="middle" font-size="20" fill="#7F1D1D" font-family="Inter,sans-serif">✕</text>
+      </svg>
+      <p>The scan runs on the server you start. Scores, the dependency graph and the "risky and untested" check do <b>not</b> use AI. Plain-English explanations are the only part that calls a model, and they are off unless you configure one. You can point them at a model inside your network (vLLM, Ollama), or at Azure OpenAI. Claude on AWS Bedrock is available in the command-line tool only, and we have not tested it against a real AWS account.</p>
+    </div>
+
+    <div class="sh-block">
+      <h2>What is built, and what is not</h2>
+      <table class="sh-tbl">
+        <tr><th>Item</th><th>Status</th><th>Detail</th></tr>
+        <tr><td>Command-line tool, fully local</td><td><span class="tag ok">Built, tested</span></td><td>Runs on your machine. The only network call in the code is the optional AI explanation.</td></tr>
+        <tr><td>Offline mode (<code>--offline</code>)</td><td><span class="tag ok">Built, tested</span></td><td>Turns AI off and blocks every internet connection attempt in the process. Covered by automated tests.</td></tr>
+        <tr><td>Choice of AI model</td><td><span class="tag part">Partly tested</span></td><td>Local or compatible endpoint and Azure OpenAI: tested against a fake server only. Bedrock: written, never run against AWS.</td></tr>
+        <tr><td>Self-host web scanner (Node server)</td><td><span class="tag part">Built, early</span></td><td>Same analysis code as this site. ZIP upload works. Fonts, charts and ZIP library are served from the container, no analytics. GitHub/GitLab/Bitbucket scanning is off by default.</td></tr>
+        <tr><td>Docker image</td><td><span class="tag no">Not yet tested</span></td><td>Dockerfile and compose file are written. We have not built the image yet.</td></tr>
+        <tr><td>Login / single sign-on</td><td><span class="tag no">Not built</span></td><td>Put it behind your own proxy or SSO.</td></tr>
+        <tr><td>SOC 2, penetration test, SBOM, signed releases</td><td><span class="tag no">None yet</span></td><td>Ask us for the current status before relying on any of these.</td></tr>
+        <tr><td>Test generation, CI check, agent integrations</td><td><span class="tag no">Not built</span></td><td>Design notes only.</td></tr>
+      </table>
+    </div>
+
+    <div class="sh-block">
+      <h2>Check the offline claim yourself</h2>
+      <p>Do not trust us. Run it with the network removed:</p>
+<pre class="sh-code">pip install -e .
+greybox ./your-repo --offline -o report.md      # blocks and reports any network attempt
+
+# stronger: remove the network from the whole process
+docker run --rm --network none -v "$PWD:/code" python:3.12 \
+  sh -c "pip install -e /code &amp;&amp; greybox /code/your-repo --offline -o /code/report.md"</pre>
+      <p>Full steps are in <code>docs/OFFLINE_CHECK.md</code> in the repository. The built-in block guards against mistakes in greybox and its libraries. It is not a defence against malicious code, which is why the second command exists.</p>
+    </div>
+
+    <div class="sh-block">
+      <h2>Questions security teams ask</h2>
+      <dl class="sh-faq">
+        <dt>Does our code reach greybox servers?</dt>
+        <dd>Not in the self-hosted setup or the CLI. The hosted demo on this site does process what you scan, so do not use it on private code.</dd>
+        <dt>What gets sent to an AI model?</dt>
+        <dd>Only if you configure one. The prompt holds the module's source (cut to about 6,000 characters, with obvious secrets masked) and the facts we measured. The secret masking is pattern-based and can miss things. Use a model inside your network if that matters.</dd>
+        <dt>Does it write to our repositories?</dt>
+        <dd>No. It reads files and produces a report.</dd>
+        <dt>Does the "untested" check measure coverage?</dt>
+        <dd>No. It is a name-based guess: does a test file with a matching name, or a mention of the module, exist? It does not run tests.</dd>
+        <dt>Is there a SOC 2 report or pen test?</dt>
+        <dd>No. The code is open source, so your team can read it. That is not a substitute for an audit.</dd>
+        <dt>Who is the first customer for this?</dt>
+        <dd>We are looking for a few teams to try it in their own environment and tell us what is missing. <a href="contact.html">Talk to us.</a></dd>
+      </dl>
+    </div>
+
+  </div>
+</section>
+
+<div id="footer-placeholder"></div>
+
+<script src="shared.js"></script>
+<script>
+  document.getElementById('nav-placeholder').outerHTML = renderNavHtml('self-host.html');
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

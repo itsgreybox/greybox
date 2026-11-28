@@ -41,6 +41,14 @@
       "destination": "/site/pricing.html"
     },
     {
+      "source": "/self-host",
+      "destination": "/site/self-host.html"
+    },
+    {
+      "source": "/self-host.html",
+      "destination": "/site/self-host.html"
+    },
+    {
       "source": "/contact",
       "destination": "/site/contact.html"
     },

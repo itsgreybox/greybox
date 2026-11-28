@@ -131,7 +131,7 @@
     renderSampleGraphs();
   }
 
-  document.getElementById('priorityBannerHolder').innerHTML = renderExecutiveSummary(SAMPLE_DATA) + renderPriorityBanner(SAMPLE_DATA) + renderFindingsChart(SAMPLE_DATA) + renderConfidenceExplainer();
+  document.getElementById('priorityBannerHolder').innerHTML = renderExecutiveSummary(SAMPLE_DATA) + renderPriorityBanner(SAMPLE_DATA) + renderTestGap(SAMPLE_DATA) + renderTestStarterMockup() + renderFindingsChart(SAMPLE_DATA) + renderConfidenceExplainer();
   document.getElementById('moduleCardsHolder').innerHTML = renderModuleCardsSection(SAMPLE_DATA.modules);
   document.getElementById('entryFlowHolder').innerHTML = renderEntryPointFlow(SAMPLE_DATA);
 

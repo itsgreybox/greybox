@@ -345,7 +345,7 @@
       }
 
       status.textContent = `Scanned ${data.files_scanned} of ${data.files_available} ${describeLanguages(data)} files in ${data.repo}.` +
-        (data.ai_enabled ? ' AI explanations enabled for the top 3 riskiest files.' : ' (AI explanations off — no ANTHROPIC_API_KEY set yet.)');
+        (data.ai_enabled ? ' AI explanations enabled for the top 3 riskiest files.' : ' (AI explanations are off: no AI service is configured. Scores and graphs do not use AI.)');
 
       await renderScanResults(data, results);
     } catch (err) {
@@ -405,6 +405,8 @@
 
     html = renderExecutiveSummary(data) + `<div id="goalInsightHolder">${renderGoalInsight(window.__modernizationGoal, data)}</div>` + html;
     html += renderPriorityBanner(data);
+    html += renderTestGap(data);
+    html += renderTestStarterMockup();
     html += renderFindingsChart(data);
     html += renderConfidenceExplainer();
 
@@ -552,7 +554,7 @@
       }
 
       status.textContent = `Scanned ${data.files_scanned} of ${data.files_available} ${describeLanguages(data)} files from ${file.name}.` +
-        (data.ai_enabled ? ' AI explanations enabled for the top 3 riskiest files.' : ' (AI explanations off — no ANTHROPIC_API_KEY set yet.)');
+        (data.ai_enabled ? ' AI explanations enabled for the top 3 riskiest files.' : ' (AI explanations are off: no AI service is configured. Scores and graphs do not use AI.)');
 
       await renderScanResults(data, results);
     } catch (err) {

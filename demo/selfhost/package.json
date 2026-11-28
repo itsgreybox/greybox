@@ -1,0 +1,10 @@
+{
+  "name": "greybox-selfhost",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs the greybox web scanner inside your own network. No outside services needed.",
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "mermaid": "10.9.0"
+  }
+}

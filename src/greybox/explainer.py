@@ -70,29 +70,129 @@ UNCERTAIN_ABOUT: <what you genuinely cannot determine from this code alone>
 """
 
 
-def explain_module(facts, source_snippet, api_key=None, model="claude-sonnet-4-6"):
-    api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+# ---------------------------------------------------------------------------
+# Which AI service (if any) explains a module. The structural analysis and the
+# confidence score never use AI, so every option here only affects the
+# plain-English explanation.
+#
+#   GREYBOX_AI_PROVIDER = auto (default) | none | anthropic | openai-compatible
+#                         | azure-openai | bedrock
+#   auto  = anthropic if ANTHROPIC_API_KEY is set, otherwise none
+#   none  = no AI call at all; a clearly labelled placeholder is written
+#   GREYBOX_OFFLINE=1 (or --offline) forces none, and blocks network sockets.
+#
+#   openai-compatible (vLLM, Ollama, LiteLLM, any gateway in the customer's
+#   network):  GREYBOX_AI_BASE_URL, GREYBOX_AI_MODEL, optional GREYBOX_AI_API_KEY
+#   azure-openai: GREYBOX_AZURE_ENDPOINT, GREYBOX_AZURE_DEPLOYMENT,
+#                 GREYBOX_AZURE_API_KEY, optional GREYBOX_AZURE_API_VERSION
+#   bedrock (Claude on AWS): GREYBOX_BEDROCK_REGION, GREYBOX_BEDROCK_MODEL;
+#                 needs `pip install "anthropic[bedrock]"` and AWS credentials.
+#                 NOT yet tested against a real Bedrock account.
+# ---------------------------------------------------------------------------
+import json as _json
+import urllib.request as _urlreq
+import urllib.error as _urlerr
 
-    if not api_key or not HAS_SDK:
+PROVIDERS = ("auto", "none", "anthropic", "openai-compatible", "azure-openai", "bedrock")
+
+
+def resolve_provider(api_key=None):
+    """Return the provider name that will actually be used."""
+    if os.environ.get("GREYBOX_OFFLINE", "").lower() in ("1", "true", "yes"):
+        return "none"
+    choice = os.environ.get("GREYBOX_AI_PROVIDER", "auto").strip().lower() or "auto"
+    if choice not in PROVIDERS:
+        raise ValueError(f"GREYBOX_AI_PROVIDER must be one of {', '.join(PROVIDERS)} (got {choice!r})")
+    if choice == "auto":
+        return "anthropic" if (api_key or os.environ.get("ANTHROPIC_API_KEY")) else "none"
+    return choice
+
+
+def _post_json(url, headers, payload, timeout=60):
+    req = _urlreq.Request(url, data=_json.dumps(payload).encode(), method="POST",
+                          headers={"Content-Type": "application/json", **headers})
+    try:
+        with _urlreq.urlopen(req, timeout=timeout) as r:
+            return _json.loads(r.read().decode())
+    except _urlerr.HTTPError as e:
+        body = e.read().decode(errors="ignore")[:200]
+        raise RuntimeError(f"AI endpoint returned {e.code}: {body}")
+
+
+def _chat_text(data):
+    return (data.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
+
+
+def explain_module(facts, source_snippet, api_key=None, model="claude-sonnet-4-6"):
+    provider = resolve_provider(api_key)
+
+    if provider == "none":
         return _mock_explain(facts)
 
-    client = anthropic.Anthropic(api_key=api_key)
     safe_source = redact_secrets(source_snippet)
     prompt = _build_prompt(facts, safe_source)
-    resp = client.messages.create(
-        model=model,
-        max_tokens=1024,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    text = "".join(b.text for b in resp.content if b.type == "text")
-    return {"source": "live_claude_api", "text": text}
+
+    if provider == "anthropic":
+        api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+        if not api_key or not HAS_SDK:
+            return _mock_explain(facts)
+        client = anthropic.Anthropic(api_key=api_key)
+        resp = client.messages.create(
+            model=model, max_tokens=1024,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        text = "".join(b.text for b in resp.content if b.type == "text")
+        return {"source": "live_claude_api", "text": text}
+
+    if provider == "openai-compatible":
+        base = os.environ.get("GREYBOX_AI_BASE_URL", "").rstrip("/")
+        mdl = os.environ.get("GREYBOX_AI_MODEL", "")
+        if not base or not mdl:
+            raise ValueError("openai-compatible needs GREYBOX_AI_BASE_URL and GREYBOX_AI_MODEL")
+        key = os.environ.get("GREYBOX_AI_API_KEY", "")
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        data = _post_json(f"{base}/chat/completions", headers, {
+            "model": mdl, "max_tokens": 1024,
+            "messages": [{"role": "user", "content": prompt}],
+        })
+        return {"source": "live_openai_compatible_endpoint", "text": _chat_text(data)}
+
+    if provider == "azure-openai":
+        endpoint = os.environ.get("GREYBOX_AZURE_ENDPOINT", "").rstrip("/")
+        deployment = os.environ.get("GREYBOX_AZURE_DEPLOYMENT", "")
+        key = os.environ.get("GREYBOX_AZURE_API_KEY", "")
+        version = os.environ.get("GREYBOX_AZURE_API_VERSION", "2024-06-01")
+        if not (endpoint and deployment and key):
+            raise ValueError("azure-openai needs GREYBOX_AZURE_ENDPOINT, GREYBOX_AZURE_DEPLOYMENT and GREYBOX_AZURE_API_KEY")
+        url = f"{endpoint}/openai/deployments/{deployment}/chat/completions?api-version={version}"
+        data = _post_json(url, {"api-key": key}, {
+            "max_tokens": 1024, "messages": [{"role": "user", "content": prompt}],
+        })
+        return {"source": "live_azure_openai", "text": _chat_text(data)}
+
+    if provider == "bedrock":
+        if not HAS_SDK or not hasattr(anthropic, "AnthropicBedrock"):
+            raise RuntimeError('bedrock needs the Anthropic SDK with Bedrock support: pip install "anthropic[bedrock]"')
+        mdl = os.environ.get("GREYBOX_BEDROCK_MODEL", "")
+        region = os.environ.get("GREYBOX_BEDROCK_REGION", "")
+        if not mdl or not region:
+            raise ValueError("bedrock needs GREYBOX_BEDROCK_MODEL and GREYBOX_BEDROCK_REGION")
+        client = anthropic.AnthropicBedrock(aws_region=region)
+        resp = client.messages.create(
+            model=mdl, max_tokens=1024,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        text = "".join(b.text for b in resp.content if b.type == "text")
+        return {"source": "live_bedrock", "text": text}
+
+    return _mock_explain(facts)
 
 
 def _mock_explain(facts):
     """Honest stand-in: shows exactly what WOULD be sent and a realistic
     shape of response, clearly labeled as not a real API call."""
     return {
-        "source": "MOCK - no ANTHROPIC_API_KEY present, this is illustrative only",
+        "source": "MOCK - no AI service configured, this is illustrative only",
         "text": (
             f"SUMMARY: [Would be generated by Claude from the {len(facts.functions)} "
             f"functions and {len(facts.magic_numbers)} undocumented constants found in "

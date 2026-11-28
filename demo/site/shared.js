@@ -1025,11 +1025,63 @@ function renderModuleCard(m, idx) {
       <div class="module-detail" id="${uid}">
         <div class="fact-row"><b>Functions:</b> ${m.functions.length ? escapeHtml(m.functions.join(', ')) : 'none detected'}</div>
         <div class="fact-row"><b>${glossaryTerm('Undocumented constants', "Numbers or values hard-coded in the file with no comment explaining what they mean or why that value was chosen — a common source of bugs when someone changes them without knowing why they were set that way.")} found:</b> ${escapeHtml(String(magicHtml))}</div>
+        ${_testsLine(m)}
         ${m.has_bare_except ? `<div class="fact-row">⚠️ <b>${glossaryTerm('Silently swallows errors', 'The code catches an error but does nothing with it — no log, no alert. If something breaks here, nobody finds out until a customer complains.')}</b> (bare except/catch found)</div>` : ''}
         ${commentsHtml}
         ${aiHtml}
       </div>
     </div>`;
+}
+
+
+// ---- Test gap (static, name-based) ---------------------------------------
+// HONESTY: not code coverage. Statuses come from file NAMES only on the live
+// scanner. data.test_gap.checked === false means the scan source could not
+// give us the full file list, so we say "not checked" instead of guessing.
+function _testsLine(m) {
+  if (m.tests === undefined || m.tests === null) return '';
+  if (m.tests.status === 'none') return `<div class="fact-row"><b>Tests:</b> none found by file name <span style="color:var(--muted);">(a name-based check, not code coverage)</span></div>`;
+  return `<div class="fact-row"><b>Tests:</b> found by file name: ${escapeHtml((m.tests.test_files || []).slice(0, 3).join(', '))} <span style="color:var(--muted);">(a name-based check, not code coverage)</span></div>`;
+}
+
+function renderTestGap(data) {
+  const gap = data.test_gap;
+  const box = (inner) => `<div class="graph-box" style="margin-top:16px;">${inner}</div>`;
+  if (!gap || !gap.checked) {
+    return box(`<h2 style="margin:0 0 6px;">Risky and untested</h2>
+      <p class="section-note" style="margin:0;">Not checked for this scan. This source did not give greybox the full file list, so it cannot tell whether tests exist. The CLI checks this for every scan on your own machine.</p>`);
+  }
+  const byPath = {};
+  data.modules.forEach(m => { byPath[m.path] = m; });
+  const rows = gap.risky_and_untested.map(p => byPath[p]).filter(Boolean);
+  const body = rows.length
+    ? rows.slice(0, 8).map(m => `<div class="step-row"><b>${escapeHtml(m.path)}</b> — ${m.confidence}/100 confidence, no test found by file name</div>`).join('') +
+      (rows.length > 8 ? `<div class="section-note">…and ${rows.length - 8} more.</div>` : '')
+    : `<p class="section-note" style="margin:0;">No file below the Low-risk line is missing a test by this name-based check.</p>`;
+  return box(`
+    <h2 style="margin:0 0 6px;">Risky and untested</h2>
+    <p class="section-note" style="margin:0 0 10px;">Files below the Low-risk line (confidence under 70) where no test file was found by name. <b>This is a guess from file names, not code coverage.</b> A test can exist and check nothing useful, and a file can be covered by a test greybox did not link. Read "no test found" as "worth checking before you change it".</p>
+    ${body}`);
+}
+
+// B: boldly labelled MOCKUP. greybox does NOT generate tests today.
+function renderTestStarterMockup() {
+  return `
+  <div class="graph-box" style="margin-top:16px; position:relative;">
+    <span style="position:absolute; top:10px; right:10px; background:#FBE3E9; border:1px solid #D6204F; color:#8A1233; font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.05em; padding:3px 8px; border-radius:4px;">MOCKUP — ILLUSTRATIVE ONLY, NOT REAL OUTPUT</span>
+    <h2 style="margin:0 0 6px;">Next step: test starters <span style="font-size:13px; color:var(--muted); font-weight:500;">(not built yet)</span></h2>
+    <p class="section-note" style="margin:0 0 10px;">Idea: for the riskiest untested files, greybox would write starter tests that record what the code does today, so a later change shows up as a failing test. You would run them on your own machine, review them, and fill in real inputs. greybox does not do this yet; this is what it could look like.</p>
+    <pre style="background:var(--navy); color:#CFE0FF; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:12.5px; line-height:1.55; margin:0;"><code># MOCKUP: greybox does not generate this today
+# Starter for billing/pricing_engine.py (confidence 38/100, no test found)
+from billing.pricing_engine import calculate_fare
+
+def test_calculate_fare_current_behavior():
+    # TODO: replace with real inputs from someone who knows this code
+    result = calculate_fare(distance_km=12.5, surge=1.0)
+    # First run records today's answer; a person reviews it, then it is locked in.
+    assert result == RECORDED_ON_FIRST_RUN</code></pre>
+    <p class="section-note" style="margin:10px 0 0;">Limits we would state up front: it records current behavior, including bugs; it needs the code to be runnable; and a person must confirm the recorded answers are the ones that matter.</p>
+  </div>`;
 }
 
 function _toggleTip(el, evt) {
@@ -1066,6 +1118,7 @@ function renderNavHtml(active) {
   const links = [
     ['case-studies.html', 'Case studies'],
     ['why.html', 'Why greybox'],
+    ['self-host.html', 'Self-host'],
     ['pricing.html', 'Pricing'],
     ['contact.html', 'Contact'],
   ];
@@ -1097,7 +1150,7 @@ function renderFooterHtml() {
       <p>A free, open-source first look at legacy code: a dependency graph, a confidence score per file, and a next step for each risky one.</p>
     </div>
     <div class="sf-col"><h4>Product</h4>
-      <a href="sample.html">Sample report</a><a href="live.html">Scan a public repo</a><a href="pricing.html">Pricing</a></div>
+      <a href="sample.html">Sample report</a><a href="live.html">Scan a public repo</a><a href="pricing.html">Pricing</a><a href="self-host.html">Self-host</a></div>
     <div class="sf-col"><h4>Learn</h4>
       <a href="case-studies.html">Case studies</a><a href="why.html">Why greybox</a><a href="https://github.com/itsgreybox/greybox" target="_blank" rel="noopener noreferrer">Source on GitHub</a></div>
     <div class="sf-col"><h4>Talk to us</h4>
