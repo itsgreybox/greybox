@@ -104,6 +104,24 @@
 </section>
 
 <!-- OPEN SOURCE / PRIVACY -->
+<!-- LOOP -->
+<section class="sec">
+  <div class="wrap-wide">
+    <div class="sec-h">
+      <span class="kicker">Where this is going</span>
+      <h2>Understand, protect, change, verify</h2>
+      <p>Teams using AI to write code say the slow part is now review and checking. greybox starts at the first step. Here is how far each step goes today.</p>
+    </div>
+    <style>.loop-tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:4px;margin-bottom:12px}.loop-tag.ok{background:#DDF3E4;color:#14532D}.loop-tag.part{background:#FFF1CC;color:#6B4A00}.loop-tag.no{background:#FDE7E7;color:#7F1D1D}</style>
+    <div class="card-grid">
+      <div class="feature-card"><span class="loop-tag ok">Built</span><b>Understand</b><p>Dependency graph, a 0-100 confidence score per file, and a plain-English explanation of what each risky file seems to do. The first two do not use AI.</p></div>
+      <div class="feature-card"><span class="loop-tag part">Partly built</span><b>Protect</b><p>Flags files that are both risky and have no matching test. This is a guess from file names and mentions, not code coverage. It does not write or run tests.</p></div>
+      <div class="feature-card"><span class="loop-tag no">Not built</span><b>Change</b><p>A check on each pull request, and a risk map your AI coding tools can read before they edit. Design notes exist; no code yet.</p></div>
+      <div class="feature-card"><span class="loop-tag no">Not built</span><b>Verify</b><p>Confirm that a change did not break what the old code did. greybox does not do this today; use your own tests and review.</p></div>
+    </div>
+  </div>
+</section>
+
 <section class="sec alt">
   <div class="wrap-wide">
     <div class="sec-h">
